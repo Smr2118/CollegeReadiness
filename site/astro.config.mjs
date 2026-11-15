@@ -63,6 +63,7 @@ export default defineConfig({
 					collapsed: true,
 					items: [
 						{ label: '☀️ Summer 2026', link: '/goals/summer-2026/' },
+						{ label: '☀️ Summer 2027', link: '/goals/summer-2027/' },
 					],
 				},
 				{
