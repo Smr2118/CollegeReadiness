@@ -16,6 +16,7 @@ const { interestOnly = false } = Astro.props;
 
 <div class="jp-filter-row">
   <button class="jp-filter-btn" id="jp-filter-passed">⏰ Deadline Passed</button>
+  <button class="jp-filter-btn" id="jp-filter-hide-passed">🚫 Hide Passed</button>
   {!interestOnly && <button class="jp-filter-btn" id="jp-filter-interested">⭐ Interested</button>}
 </div>
 
@@ -155,6 +156,7 @@ const { interestOnly = false } = Astro.props;
   // ── Filter state ─────────────────────────────────────────────────────────
   const interestOnlyMode = document.getElementById('jp-grid')?.dataset.interestOnly === 'true';
   let filterPassed     = false;
+  let filterHidePassed = false;
   let filterInterested = interestOnlyMode;
   let familyId: string | undefined;
 
@@ -579,11 +581,15 @@ I want to leave the fellowship with a research paper or project that demonstrate
         const dd = el.dataset.deadlineDate ?? '';
         return !!dd && new Date(dd).getTime() < today;
       })();
+      const matchesHidePassed = !filterHidePassed || (() => {
+        const dd = el.dataset.deadlineDate ?? '';
+        return !dd || new Date(dd).getTime() >= today;
+      })();
       const matchesInterest = !filterInterested || (() => {
         const v = el.dataset.interest ?? '';
         return v !== '' && v !== 'skip';
       })();
-      const show = matchesSearch && matchesPassed && matchesInterest;
+      const show = matchesSearch && matchesPassed && matchesHidePassed && matchesInterest;
       el.style.display = show ? '' : 'none';
       if (show) visible++;
     });
@@ -683,6 +689,11 @@ I want to leave the fellowship with a research paper or project that demonstrate
   document.getElementById('jp-filter-passed')?.addEventListener('click', () => {
     filterPassed = !filterPassed;
     document.getElementById('jp-filter-passed')?.classList.toggle('jp-filter-btn--active', filterPassed);
+    applyFilters();
+  });
+  document.getElementById('jp-filter-hide-passed')?.addEventListener('click', () => {
+    filterHidePassed = !filterHidePassed;
+    document.getElementById('jp-filter-hide-passed')?.classList.toggle('jp-filter-btn--active', filterHidePassed);
     applyFilters();
   });
   document.getElementById('jp-filter-interested')?.addEventListener('click', () => {
