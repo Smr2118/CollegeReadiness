@@ -156,6 +156,7 @@ const { interestOnly = false } = Astro.props;
   const interestOnlyMode = document.getElementById('jp-grid')?.dataset.interestOnly === 'true';
   let filterPassed     = false;
   let filterInterested = interestOnlyMode;
+  let familyId: string | undefined;
 
   const coverLetters: Record<string, string> = {
 
@@ -590,6 +591,14 @@ I want to leave the fellowship with a research paper or project that demonstrate
     emptyEl.style.display = visible === 0 ? '' : 'none';
   }
 
+  async function upsertField(programName: string, field: 'interest' | 'note', value: string) {
+    if (!familyId || isReadOnly) return;
+    await supabase.from('junior_program_data').upsert(
+      { family_id: familyId, program_name: programName, [field]: value, updated_at: new Date().toISOString() },
+      { onConflict: 'family_id,program_name' }
+    );
+  }
+
   // ── Event delegation ─────────────────────────────────────────────────────
 
   // Card toggle button → open modal
@@ -615,6 +624,7 @@ I want to leave the fellowship with a research paper or project that demonstrate
     if (!interestKey || !interestKey.startsWith('jp-interest-')) return;
     const val = sel.value;
     localStorage.setItem(interestKey, val);
+    upsertField(interestKey.replace('jp-interest-', ''), 'interest', val);
 
     // Update card data-interest + sync its select
     const cardEl = document.querySelector<HTMLElement>(
@@ -636,13 +646,18 @@ I want to leave the fellowship with a research paper or project that demonstrate
     }
   });
 
-  // localStorage notes — scoped to jp-modal textarea
+  // localStorage + Supabase notes — scoped to jp-modal textarea
+  let noteSaveTimer: ReturnType<typeof setTimeout>;
   document.addEventListener('input', e => {
     const ta = e.target as HTMLTextAreaElement;
     if (!ta.classList.contains('program-card__user-note')) return;
     if (!document.getElementById('jp-modal')?.contains(ta)) return;
     if (isReadOnly) return;
-    if (ta.dataset.key) localStorage.setItem(ta.dataset.key, ta.value);
+    if (!ta.dataset.key) return;
+    localStorage.setItem(ta.dataset.key, ta.value);
+    const pName = ta.dataset.key.replace('jp-note-', '');
+    clearTimeout(noteSaveTimer);
+    noteSaveTimer = setTimeout(() => upsertField(pName, 'note', ta.value), 1000);
   });
 
   // Cover letter copy button
@@ -695,10 +710,22 @@ I want to leave the fellowship with a research paper or project that demonstrate
     document.getElementById('jp-count')!.textContent = 'Loading…';
     document.getElementById('jp-empty')!.style.display = 'none';
 
-    const { data, error } = await supabase
-      .from('junior_programs')
-      .select('*')
-      .order('deadline_date', { ascending: true, nullsFirst: false });
+    // Get session so we can seed saved data before cards render
+    const { data: { session } } = await supabase.auth.getSession();
+    familyId = session?.user?.user_metadata?.family_id as string | undefined;
+
+    const [{ data, error }, { data: savedRows }] = await Promise.all([
+      supabase.from('junior_programs').select('*').order('deadline_date', { ascending: true, nullsFirst: false }),
+      familyId
+        ? supabase.from('junior_program_data').select('program_name,interest,note').eq('family_id', familyId)
+        : Promise.resolve({ data: [] }),
+    ]);
+
+    // Seed localStorage from DB so makeCard renders correct interest/notes
+    (savedRows ?? []).forEach((row: any) => {
+      if (row.interest != null) localStorage.setItem(`jp-interest-${row.program_name}`, row.interest);
+      if (row.note     != null) localStorage.setItem(`jp-note-${row.program_name}`,     row.note);
+    });
 
     document.getElementById('jp-loading')?.remove();
 
