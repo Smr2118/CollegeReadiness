@@ -266,4 +266,5 @@ Application opens February 15, 2027.',
  'NJ and local high school students only. Must be 16+ by June 15, 2027. Application opens Feb 15, 2027. Deadline March 16, 2027. One of the most competitive NJ-specific opportunities.',
  'deadline',
  ARRAY['Princeton','NJ Residents','Free','In-Person','Faculty Research','Ultra-Competitive','NJ'],
- 12);
+ 12)
+ON CONFLICT (name) DO NOTHING;

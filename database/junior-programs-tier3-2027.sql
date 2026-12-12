@@ -150,4 +150,5 @@ Strong alignment with robotics and math interests — AI, ML, neural networks, a
  'Paid program (~$5,400 fellowship / $2,290 intro). Summer 2027 cohort deadline ~Feb 27, 2027 but rolling admissions apply earlier. Best fit given your robotics and math background — AI is the natural next step.',
  'info',
  ARRAY['AI','Machine Learning','Online','PhD Mentor','Research Paper','Publication','Robotics Adjacent','Paid'],
- 20);
+ 20)
+ON CONFLICT (name) DO NOTHING;
