@@ -1,5 +1,6 @@
 ---
-// Junior programs are loaded from Supabase at runtime — sorted by deadline_date asc
+interface Props { interestOnly?: boolean; }
+const { interestOnly = false } = Astro.props;
 ---
 
 <div class="jp-search-row">
@@ -13,7 +14,12 @@
   <span class="results-count" id="jp-count">Loading…</span>
 </div>
 
-<div class="program-grid" id="jp-grid">
+<div class="jp-filter-row">
+  <button class="jp-filter-btn" id="jp-filter-passed">⏰ Deadline Passed</button>
+  {!interestOnly && <button class="jp-filter-btn" id="jp-filter-interested">⭐ Interested</button>}
+</div>
+
+<div class="program-grid" id="jp-grid" data-interest-only={interestOnly ? 'true' : 'false'}>
   <p id="jp-loading" style="color:var(--sl-color-gray-2);padding:2rem 0">Loading programs…</p>
 </div>
 
@@ -72,6 +78,28 @@
   }
   .jp-cover-copy:hover { background:var(--sl-color-accent); color:#fff; }
   .jp-cover-copy--done { background:#16a34a; border-color:#16a34a; color:#fff; }
+  .jp-filter-row {
+    display: flex;
+    gap: .5rem;
+    flex-wrap: wrap;
+    margin-bottom: 1rem;
+  }
+  .jp-filter-btn {
+    padding: .3rem .85rem;
+    border-radius: 999px;
+    border: 1px solid var(--sl-color-gray-5);
+    background: var(--sl-color-bg);
+    color: var(--sl-color-text);
+    font-size: .8rem;
+    cursor: pointer;
+    transition: background .15s, color .15s, border-color .15s;
+  }
+  .jp-filter-btn:hover { border-color: var(--sl-color-accent); color: var(--sl-color-accent); }
+  .jp-filter-btn--active {
+    background: var(--sl-color-accent);
+    color: #fff;
+    border-color: var(--sl-color-accent);
+  }
 </style>
 
 <script>
@@ -123,6 +151,11 @@
   document.addEventListener('app-readonly-state', (e: Event) => {
     isReadOnly = (e as CustomEvent).detail?.isReadOnly === true;
   });
+
+  // ── Filter state ─────────────────────────────────────────────────────────
+  const interestOnlyMode = document.getElementById('jp-grid')?.dataset.interestOnly === 'true';
+  let filterPassed     = false;
+  let filterInterested = interestOnlyMode;
 
   const coverLetters: Record<string, string> = {
 
@@ -529,19 +562,29 @@ I want to leave the fellowship with a research paper or project that demonstrate
   // ── Search ───────────────────────────────────────────────────────────────
   let searchQuery = '';
 
-  function applySearch() {
+  function applyFilters() {
+    const today = Date.now();
     const grid    = document.getElementById('jp-grid')!;
     const countEl = document.getElementById('jp-count')!;
     const emptyEl = document.getElementById('jp-empty')!;
     let visible = 0;
     grid.querySelectorAll<HTMLElement>('.program-card').forEach(el => {
-      const matches =
+      const matchesSearch =
         searchQuery === '' ||
         (el.dataset.name  ?? '').includes(searchQuery) ||
         (el.dataset.org   ?? '').includes(searchQuery) ||
         (el.dataset.tags  ?? '').includes(searchQuery);
-      el.style.display = matches ? '' : 'none';
-      if (matches) visible++;
+      const matchesPassed = !filterPassed || (() => {
+        const dd = el.dataset.deadlineDate ?? '';
+        return !!dd && new Date(dd).getTime() < today;
+      })();
+      const matchesInterest = !filterInterested || (() => {
+        const v = el.dataset.interest ?? '';
+        return v !== '' && v !== 'skip';
+      })();
+      const show = matchesSearch && matchesPassed && matchesInterest;
+      el.style.display = show ? '' : 'none';
+      if (show) visible++;
     });
     countEl.textContent = `${visible} program${visible !== 1 ? 's' : ''}`;
     emptyEl.style.display = visible === 0 ? '' : 'none';
@@ -582,6 +625,7 @@ I want to leave the fellowship with a research paper or project that demonstrate
       const cardSel = cardEl.querySelector<HTMLSelectElement>('.interest-select');
       if (cardSel && cardSel !== sel) cardSel.value = val;
     }
+    if (filterInterested) applyFilters();
 
     // Sync modal select if open
     const modalSel = document.querySelector<HTMLSelectElement>(
@@ -620,6 +664,18 @@ I want to leave the fellowship with a research paper or project that demonstrate
     });
   });
 
+  // Filter buttons
+  document.getElementById('jp-filter-passed')?.addEventListener('click', () => {
+    filterPassed = !filterPassed;
+    document.getElementById('jp-filter-passed')?.classList.toggle('jp-filter-btn--active', filterPassed);
+    applyFilters();
+  });
+  document.getElementById('jp-filter-interested')?.addEventListener('click', () => {
+    filterInterested = !filterInterested;
+    document.getElementById('jp-filter-interested')?.classList.toggle('jp-filter-btn--active', filterInterested);
+    applyFilters();
+  });
+
   // Search input (debounced)
   let debounceTimer: ReturnType<typeof setTimeout>;
   document.addEventListener('input', e => {
@@ -628,7 +684,7 @@ I want to leave the fellowship with a research paper or project that demonstrate
     clearTimeout(debounceTimer);
     debounceTimer = setTimeout(() => {
       searchQuery = el.value.toLowerCase().trim();
-      applySearch();
+      applyFilters();
     }, 200);
   });
 
@@ -663,7 +719,7 @@ I want to leave the fellowship with a research paper or project that demonstrate
     allPrograms = data;
     grid.innerHTML = data.map(makeCard).join('');
     document.getElementById('jp-count')!.textContent = `${data.length} program${data.length !== 1 ? 's' : ''}`;
-    applySearch();
+    applyFilters();
   }
 
   loadPrograms();

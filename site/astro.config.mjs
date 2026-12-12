@@ -25,6 +25,7 @@ export default defineConfig({
 					items: [
 						{ label: '☀️ College Summer Programs', link: '/programs/' },
 						{ label: '🎓 Junior Programs (2027)', link: '/junior-programs/' },
+						{ label: '⭐ Interested Junior Programs', link: '/junior-programs-interested/' },
 						{ label: '💼 Internships', link: '/internships/' },
 						{ label: '📧 Cold Emailing', link: '/cold-emailing/' },
 					],
